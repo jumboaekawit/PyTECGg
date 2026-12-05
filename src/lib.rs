@@ -117,7 +117,7 @@ fn read_rinex_obs(path: &str) -> PyResult<(PyDataFrame, (f64, f64, f64), String)
         .cast(&DataType::Datetime(TimeUnit::Microseconds, None))
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
 
-    let df = DataFrame::new(vec![
+    let df = DataFrame::new_infer_height(vec![
         epoch_series.into(),
         Series::new("sv".into(), prns).into(),
         Series::new("observable".into(), codes).into(),
@@ -201,7 +201,7 @@ fn read_rinex_nav(path: &str) -> PyResult<BTreeMap<String, PyDataFrame>> {
             .cast(&DataType::Datetime(TimeUnit::Microseconds, None))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
         
-        let mut df = DataFrame::new(vec![
+        let mut df = DataFrame::new_infer_height(vec![
             epoch_series.into(),
             Series::new("sv".into(), svs).into(),
         ]).map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
@@ -212,7 +212,7 @@ fn read_rinex_nav(path: &str) -> PyResult<BTreeMap<String, PyDataFrame>> {
                 final_values.push(None);
             }
             let s = Series::new(name.into(), final_values);
-            df.with_column(s).map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
+            df.with_column(s.into()).map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
         }
 
         result.insert(constel, PyDataFrame(df));

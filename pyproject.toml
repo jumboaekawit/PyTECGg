@@ -7,7 +7,7 @@ readme = "README.md"
 license = "GPL-3.0-or-later"
 
 [tool.poetry.dependencies]
-python = ">=3.11,<3.14"
+python = ">=3.11,<3.16"
 polars = ">=1.5.0, !=1.35.*"
 numpy = "^2.0.0"
 scipy = "^1.15"
@@ -52,7 +52,7 @@ name = "pytecgg"
 version = "1.5.0"
 description = "Total Electron Content (TEC) reconstruction with GNSS data – a Python package with a Rust core"
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11,<3.16"
 license = { text = "GPL-3.0-or-later" }
 authors = [{ name = "Vincenzo Ventriglia", email = "vincenzo.ventriglia@outlook.com" }]
 classifiers = [
