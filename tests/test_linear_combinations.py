@@ -217,6 +217,32 @@ def test_selection_mode_quality_prefers_l1_l5_when_available():
     assert ctx.freq_meta["G"] == (1176.45, 1575.42)
 
 
+def test_qzss_linear_combinations_use_qzss_bands():
+    """QZSS L1/L2/L5 share GPS frequencies: quality mode prefers L1-L5, and
+    cycle-slip detection accepts the "J" system with its frequency metadata."""
+    ctx = GNSSContext((0.0, 0.0, 0.0), "TEST", "3.04", systems=["QZSS"])
+    epochs = [datetime(2023, 1, 1) + timedelta(seconds=30 * i) for i in range(5)]
+    obs_df = pl.DataFrame(
+        {
+            "epoch": [e for e in epochs for _ in range(6)],
+            "sv": ["J02"] * 30,
+            "observable": ["L1C", "L2L", "L5Q", "C1C", "C2L", "C5Q"] * 5,
+            "value": [1000.0, 800.0, 750.0, 37_000_000.0, 37_000_010.0, 37_000_020.0] * 5,
+        }
+    )
+
+    df_lc = calculate_linear_combinations(obs_df, ctx)
+
+    assert df_lc["sv"].unique().to_list() == ["J02"]
+    assert df_lc["gflc_phase_obs_used"].unique().to_list() == ["L5Q,L1C"]
+    assert ctx.freq_meta["J"] == (1176.45, 1575.42)
+
+    f1, f2 = (f * 1e6 for f in ctx.freq_meta["J"])
+    df_cs = detect_cs_lol(df_lc, system="J", f1=f1, f2=f2)
+    assert df_cs.height == 5
+    assert not df_cs["is_cycle_slip"].any()
+
+
 def test_selection_mode_availability_prefers_more_complete_pair():
     ctx = GNSSContext((0.0, 0.0, 0.0), "TEST", "3.04", systems=["G"])
     epochs = [

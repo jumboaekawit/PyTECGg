@@ -135,7 +135,7 @@ def prepare_ephemeris(nav: dict[str, pl.DataFrame], ctx: GNSSContext) -> Ephem:
     This function processes multiple GNSS constellations and formats data based on
     their specific orbit propagation models:
 
-    1.  Keplerian Orbits (GPS, Galileo, BeiDou):
+    1.  Keplerian Orbits (GPS, Galileo, BeiDou, QZSS):
         Keeps every valid broadcast record per satellite. Position computation
         later picks the record nearest to the observation epoch, since broadcast
         Keplerian parameters are only valid for ~±2 h around toe.
@@ -192,7 +192,7 @@ def prepare_ephemeris(nav: dict[str, pl.DataFrame], ctx: GNSSContext) -> Ephem:
                     continue
                 ctx.glonass_channels[normalised_sat_id] = sat_data.get_column("channel")[0]
             else:
-                # Keplerian models (GPS, Galileo, BeiDou): keep every valid record
+                # Keplerian models (GPS, Galileo, BeiDou, QZSS): keep every valid record
                 # so the caller can pick the one nearest to the observation epoch.
                 # Broadcast Keplerian parameters are only valid for ~±2 h around toe,
                 # so reusing one record across a multi-hour file causes 50-200 m bias.

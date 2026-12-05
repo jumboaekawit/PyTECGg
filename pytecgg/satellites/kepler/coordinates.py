@@ -3,6 +3,8 @@ from typing import Literal, Mapping
 import numpy as np
 
 from ..constants import GNSS_CONSTANTS
+
+KEPLERIAN_SYSTEMS = ("GPS", "GALILEO", "BEIDOU", "QZSS")
 from pytecgg.satellites.kepler.orbits import (
     _compute_time_elapsed,
     _compute_anomalies,
@@ -14,7 +16,7 @@ from pytecgg.satellites.kepler.orbits import (
 def _kepler_satellite_coordinates(
     eph: Mapping[str, np.ndarray],
     obs_gpst_s: np.ndarray,
-    gnss_system: Literal["GPS", "GALILEO", "BEIDOU"],
+    gnss_system: Literal["GPS", "GALILEO", "BEIDOU", "QZSS"],
 ) -> np.ndarray:
     """
     Compute the Earth-Centered Earth-Fixed (ECEF) coordinates of GNSS
@@ -28,7 +30,7 @@ def _kepler_satellite_coordinates(
         omega0, omegaDot), with one element per observation.
     obs_gpst_s : np.ndarray
         Observation times, in seconds since the GPS epoch (GPST)
-    gnss_system : Literal["GPS", "GALILEO", "BEIDOU"]
+    gnss_system : Literal["GPS", "GALILEO", "BEIDOU", "QZSS"]
         GNSS constellation
 
     Returns
@@ -36,9 +38,9 @@ def _kepler_satellite_coordinates(
     np.ndarray
         Array of shape (n, 3) with the satellites' ECEF positions [X, Y, Z] in meters
     """
-    if gnss_system not in GNSS_CONSTANTS:
+    if gnss_system not in KEPLERIAN_SYSTEMS:
         raise ValueError(
-            "Unsupported GNSS system: choose one of ['GPS', 'GALILEO', 'BEIDOU']"
+            f"Unsupported GNSS system: choose one of {list(KEPLERIAN_SYSTEMS)}"
         )
 
     const = GNSS_CONSTANTS[gnss_system]

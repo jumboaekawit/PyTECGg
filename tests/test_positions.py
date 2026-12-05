@@ -126,6 +126,30 @@ def test_satellite_coordinates_uses_nearest_record(nav_v3_file):
     assert from_all.select("sat_x", "sat_y", "sat_z").equals(from_one.select("sat_x", "sat_y", "sat_z"))
 
 
+def test_qzss_orbits_from_consecutive_records_agree(test_data_dir):
+    """No test observation file tracks QZSS, so check the orbit against the nav
+    data itself: each record propagated to the next record's epoch must land
+    within metres of that record's own position (a wrong time scale or frame
+    would put them km apart). J07 is geostationary, J02-J04 quasi-zenith."""
+    nav = read_rinex_nav(test_data_dir / "v3" / "nav" / "BRDC00IGS_R_20250950000_01D_MN.rnx")
+    ctx = GNSSContext(receiver_pos=(0.0, 0.0, 0.0), receiver_name="test", rinex_version="3.05", systems=["QZSS"])
+    ephem = prepare_ephemeris(nav, ctx)
+    assert sorted(ephem) == ["J02", "J03", "J04", "J07"]
+
+    def position(sv, epoch, record):
+        coords = satellite_coordinates(pl.Series([sv]), pl.Series([epoch]), {sv: [record]})
+        return coords.select("sat_x", "sat_y", "sat_z").to_numpy()[0]
+
+    for sv, records in ephem.items():
+        assert len(records) >= 12
+        for prev, rec in zip(records, records[1:]):
+            gap = np.linalg.norm(position(sv, rec["datetime"], prev) - position(sv, rec["datetime"], rec))
+            assert gap < 10, (sv, rec["datetime"], gap)
+
+    radius = np.linalg.norm(position("J07", ephem["J07"][0]["datetime"], ephem["J07"][0]))
+    assert abs(radius - 42_164e3) < 50e3
+
+
 # Real-data check: geometry must match measured pseudoranges
 
 _C = 299_792_458.0

@@ -88,7 +88,7 @@ def _keplerian_coordinates(
     gnss_system: str,
 ) -> pl.DataFrame:
     """
-    Compute coordinates of Keplerian satellites (GPS, Galileo, BeiDou), using
+    Compute coordinates of Keplerian satellites (GPS, Galileo, BeiDou, QZSS), using
     for each observation the broadcast record nearest in time, within
     ``MAX_KEPLERIAN_RECORD_AGE``. Rows without such a record get NaN.
     """
@@ -190,7 +190,7 @@ def satellite_coordinates(
     """
     Compute Earth-Centered Earth-Fixed (ECEF) coordinates for GNSS satellites.
 
-    The function supports GPS, Galileo, BeiDou (using Keplerian orbits)
+    The function supports GPS, Galileo, BeiDou, QZSS (using Keplerian orbits)
     and GLONASS (using state-vector propagation).
 
     Parameters

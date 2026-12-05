@@ -9,6 +9,7 @@ from pytecgg.context import GNSSContext
         (["gps", "GALILEO", "BEIDOU"], ["G", "E", "C"]),
         (["Glonass"], ["R"]),
         (["G", "GPS", "E"], ["G", "E"]),
+        (["QZSS", "j", "GPS"], ["J", "G"]),
     ],
 )
 def test_systems_normalization(rec_pos, input_systems, expected):

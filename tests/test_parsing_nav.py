@@ -34,3 +34,10 @@ def test_zero_values_are_kept(nav_v3_file):
     assert channels.len() > 0
     assert channels.null_count() == 0
     assert (channels == 0).all()
+
+
+def test_qzss_records_are_parsed(nav_v3_file):
+    """QZSS records come back under their own key, with RINEX PRNs (J01 -> "1")."""
+    qzss = read_rinex_nav(nav_v3_file)["QZSS"]
+    assert sorted(qzss["sv"].unique().to_list()) == ["1", "2", "3", "4"]
+    assert qzss.select("sqrta", "e", "i0", "toe", "omega0").null_count().sum_horizontal().item() == 0
