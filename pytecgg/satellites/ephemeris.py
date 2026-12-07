@@ -177,10 +177,9 @@ def prepare_ephemeris(nav: dict[str, pl.DataFrame], ctx: GNSSContext) -> Ephem:
         params = CONSTELLATION_PARAMS[const_name]
         is_state_vector = symbol_ == "R"
 
-        unique_svs = nav[const_name]["sv"].unique().to_list()
-        for sat_id_ in unique_svs:
+        by_sv = nav[const_name].partition_by("sv", as_dict=True, maintain_order=True)
+        for (sat_id_,), sat_data in by_sv.items():
             normalised_sat_id = f"{symbol_}{int(sat_id_):02d}"
-            sat_data = nav[const_name].filter(pl.col("sv") == sat_id_)
 
             if sat_data.is_empty():
                 continue

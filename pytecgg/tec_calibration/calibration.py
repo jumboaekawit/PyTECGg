@@ -14,6 +14,27 @@ from pytecgg.tec_calibration.calibration_preprocessing import (
 from pytecgg.context import GNSSContext
 
 
+def _iter_batches(
+    df_sorted: pl.DataFrame,
+    starts: pl.Series,
+    interval: datetime.timedelta,
+    keep_empty: bool = False,
+):
+    """
+    Yield the rows of `df_sorted` (sorted by epoch) in each window
+    [start, start + interval), as zero-copy slices.
+    """
+    epoch = df_sorted["epoch"]
+    ends = starts + interval
+    # Same dtype on both sides, so the physical (integer) values compare directly
+    epoch_phys = epoch.to_physical().to_numpy()
+    lo = np.searchsorted(epoch_phys, starts.cast(epoch.dtype).to_physical().to_numpy(), "left")
+    hi = np.searchsorted(epoch_phys, ends.cast(epoch.dtype).to_physical().to_numpy(), "left")
+    for lo_, hi_ in zip(lo, hi):
+        if hi_ > lo_ or keep_empty:
+            yield df_sorted.slice(int(lo_), int(hi_ - lo_))
+
+
 def _gg_calibration(
     df_clean: pl.DataFrame,
     batch_length_mins: int = 15,
@@ -54,7 +75,6 @@ def _gg_calibration(
     int_starts = pl.datetime_range(
         start=min_time, end=max_time, interval=f"{batch_length_mins}m", eager=True
     ).alias("epoch")
-    int_number = len(int_starts)
 
     int_mat_list = []
     int_arcs_list = []
@@ -62,13 +82,7 @@ def _gg_calibration(
 
     list_all_used_arcs = df_clean["id_arc_valid"].unique(maintain_order=True).to_numpy()
 
-    for int_idx_ in range(int_number):
-        start_time = int_starts[int_idx_]
-        end_time = start_time + interval_td
-
-        int_df = df_clean.filter(
-            (pl.col("epoch") >= start_time) & (pl.col("epoch") < end_time)
-        )
+    for int_df in _iter_batches(df_clean, int_starts, interval_td):
 
         if int_df.height == 0:
             continue
@@ -199,11 +213,9 @@ def _estimate_veq_batches(
     veq_results = {}
     interval_td = datetime.timedelta(minutes=batch_length_mins)
 
-    for start_time in batch_starts:
-        end_time = start_time + interval_td
-        batch_df = df_clean.filter(
-            (pl.col("epoch") >= start_time) & (pl.col("epoch") < end_time)
-        )
+    for start_time, batch_df in zip(
+        batch_starts, _iter_batches(df_clean, batch_starts, interval_td, keep_empty=True)
+    ):
 
         if batch_df.height < n_coeffs:
             continue

@@ -9,7 +9,7 @@ from pytecgg.context import SUPPORTED_SYSTEMS
 from pytecgg.satellites.constants import GPS_EPOCH, KEPLERIAN_POSITION_FIELDS
 from pytecgg.satellites.kepler.coordinates import _kepler_satellite_coordinates
 from pytecgg.satellites.state_vector.coordinates import (
-    _state_vector_satellite_coordinates,
+    _state_vector_coordinates_batch,
 )
 
 PREFIX_MAP = {v: k for k, v in SUPPORTED_SYSTEMS.items()}
@@ -144,40 +144,54 @@ def _keplerian_coordinates(
 
 def _state_vector_coordinates(df_joined: pl.DataFrame, **kwargs: Any) -> pl.DataFrame:
     """
-    Compute GLONASS coordinates by state-vector integration, one row at a time.
+    Compute GLONASS coordinates by state-vector integration, all rows at once.
 
     ``df_joined`` is the join_asof result of observations (sv, epoch) with the
     nearest ephemeris message; rows without one have null ``satPosX``.
     """
-    missing_eph = set()
-    calculation_failed = set()
+    n = df_joined.height
+    xyz = np.full((n, 3), np.nan)
+    sv_arr = df_joined["sv"].to_numpy()
 
-    data_rows = df_joined.to_dicts()
-    x = np.full(len(data_rows), np.nan)
-    y = np.full(len(data_rows), np.nan)
-    z = np.full(len(data_rows), np.nan)
+    if "satPosX" in df_joined.columns:
+        has_eph = df_joined["satPosX"].is_not_null().to_numpy()
+    else:
+        has_eph = np.zeros(n, dtype=bool)
 
-    for i, row in enumerate(data_rows):
-        sv_id = row["sv"]
+    if has_eph.any():
+        df_valid = df_joined.filter(pl.Series(has_eph))
 
-        # If satPosX is None, no ephemeris was found within tolerance in join_asof
-        if row.get("satPosX") is None:
-            missing_eph.add(sv_id)
-            continue
+        def column(name: str) -> np.ndarray:
+            if name not in df_valid.columns:
+                return np.full(df_valid.height, np.nan)
+            return df_valid[name].cast(pl.Float64).fill_null(np.nan).to_numpy()
 
-        try:
-            pos = _state_vector_satellite_coordinates(row, row["epoch"], **kwargs)
-            if pos is not None and pos.size == 3:
-                x[i], y[i], z[i] = pos
-            else:
-                calculation_failed.add(sv_id)
-        except Exception:
-            calculation_failed.add(sv_id)
+        eph = {
+            name: column(name)
+            for name in (
+                *(f"satPos{c}" for c in "XYZ"),
+                *(f"vel{c}" for c in "XYZ"),
+                *(f"accel{c}" for c in "XYZ"),
+                "leap_seconds",
+            )
+        }
+        eph_us = df_valid["datetime"].dt.epoch("us").fill_null(0).to_numpy()
+        obs_us = df_valid["epoch"].dt.epoch("us").to_numpy()
+        xyz[has_eph] = _state_vector_coordinates_batch(
+            eph, eph_us, obs_us, error_estimate=kwargs.get("error_estimate", "normal")
+        )
 
-    _emit_warnings("GLONASS", missing_eph, calculation_failed)
+    failed = has_eph & ~np.isfinite(xyz).all(axis=1)
+    _emit_warnings("GLONASS", set(sv_arr[~has_eph]), set(sv_arr[failed]))
 
     return pl.DataFrame(
-        {"sv": df_joined["sv"], "epoch": df_joined["epoch"], "sat_x": x, "sat_y": y, "sat_z": z}
+        {
+            "sv": df_joined["sv"],
+            "epoch": df_joined["epoch"],
+            "sat_x": xyz[:, 0],
+            "sat_y": xyz[:, 1],
+            "sat_z": xyz[:, 2],
+        }
     )
 
 
@@ -222,6 +236,16 @@ def satellite_coordinates(
         DataFrame with columns: 'sv', 'epoch', 'sat_x', 'sat_y', 'sat_z'
         containing satellite ECEF coordinates in meters
     """
+    # Observation tables repeat each (sv, epoch) once per observable: compute
+    # each position once and broadcast it back to every row
+    df_in = pl.DataFrame({"sv": sv_ids, "epoch": epochs})
+    df_unique = df_in.unique()
+    if df_unique.height < df_in.height:
+        coords = satellite_coordinates(
+            df_unique["sv"], df_unique["epoch"], ephem_dict, **kwargs
+        )
+        return df_in.join(coords, on=["sv", "epoch"], how="left").sort("epoch")
+
     unique_svs = sv_ids.unique().to_list()
     systems_in_data = {sv[0] for sv in unique_svs if sv[0] in PREFIX_MAP}
 
