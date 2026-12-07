@@ -23,7 +23,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 rinex = { version = "0.24", features = ["flate2"] }
-flate2 = ">=1.1.0, <=1.1.2"
+flate2 = "1.1.11"
 pyo3 = { version = "0.29.3", features = ["extension-module"] }
-polars = { version = "0.55.1", features = ["lazy", "dtype-datetime"] }
+polars = { version = ">=0.55.0", features = ["lazy", "dtype-datetime"] }
 pyo3-polars = "0.28.0"
