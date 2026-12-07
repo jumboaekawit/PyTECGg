@@ -46,6 +46,7 @@ PHASE_FREQ_PRIORITY = {
         ("L5", "L2"),
     ],
     "R": [("L2", "L1")],
+    "J": [("L2", "L1"), ("L5", "L1")],
 }
 
 QUALITY_BAND_PAIR_PRIORITY = {
@@ -61,6 +62,7 @@ QUALITY_BAND_PAIR_PRIORITY = {
         ("L5", "L1"),
     ],
     "R": [("L2", "L1")],
+    "J": [("L5", "L1"), ("L2", "L1")],
 }
 
 BAND_PAIR_PRIORITY_BY_MODE = {
@@ -89,6 +91,7 @@ CODE_FREQ_PRIORITY = {
         ("C5", "C2"),
     ],
     "R": [("C2", "C1")],
+    "J": [("C2", "C1"), ("C5", "C1")],
 }
 
 # Priorities for channel suffixes

@@ -28,7 +28,7 @@ This package:
 - supports all modern GNSS constellations, codes and signals:
     - GPS, Galileo, BeiDou, GLONASS, QZSS
 - supports RINEX V2-3-4
-- provides seamless decompression for RINEX files
+- provides seamless decompression for RINEX files (Hatanaka, `.gz`, `.Z`)
 
 
 ## Installation
